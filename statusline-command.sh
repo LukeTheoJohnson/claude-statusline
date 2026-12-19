@@ -118,6 +118,6 @@ process.stdin.on("end",()=>{
   limit(p?.rate_limits?.five_hour,"5h",18000);   // 5h = 18000s
   limit(p?.rate_limits?.seven_day,"7d",604800);  // 7d = 604800s
 
-  process.stdout.write(parts.join(" "+SEP+" "));
+  process.stdout.write(parts.join(SEP));
 });
 ' 2>/dev/null
