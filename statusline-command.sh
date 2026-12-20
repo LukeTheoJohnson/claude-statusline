@@ -92,8 +92,6 @@ process.stdin.on("end",()=>{
   const ctx=Math.floor(cxw.used_percentage||0);
   parts.push(c("ctx:"+ctx+"%",ccol(ctx))+bar(ctx,null,6));
 
-  // 200k overflow flag (fixed threshold, meaningful waypoint on 1M models)
-  if(p?.exceeds_200k_tokens) parts.push(c("⚠200k","0;31"));
 
   // reset-time + pacing helpers
   const now=Date.now()/1000;
