@@ -90,7 +90,7 @@ process.stdin.on("end",()=>{
   // reads correctly on 200k and 1M models.
   const cxw=p?.context_window||{};
   const ctx=Math.floor(cxw.used_percentage||0);
-  parts.push(c("ctx:"+ctx+"%",ccol(ctx))+bar(ctx,null,6));
+  parts.push(c("ctx:"+ctx+"%",ccol(ctx)));
 
 
   // reset-time + pacing helpers
