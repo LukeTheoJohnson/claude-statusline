@@ -1,6 +1,6 @@
 # claude-statusline
 
-A simple and effective status line for Claude CLI. It uses the JSON pipes to stdin and has no dependencies beyond `bash` and `node`.
+A compact status line for Claude Code, with an [Astra version for Codex CLI](#astra-for-codex-cli). The two versions install independently.
 
 ![screenshot](assets/statusline.png)
 
@@ -20,17 +20,17 @@ A simple and effective status line for Claude CLI. It uses the JSON pipes to std
 | `Opus 4.8` | Active model (`display_name`, straight from the payload). |
 | `E:high` | Reasoning effort level. |
 | `+120/-34` | Lines added / removed this session (keep grounded with code changes). |
-| `$0.42` | Session cost in USD (estimated based on api pricing). |
-| `ctx:38%░░` | Context-window usage + mini bar (percentage is relative to the real `context_window_size`, so it reads right on 200k and 1M models). Green under 15%, amber under 50%, red beyond. |
-| `5h:61%▓▓│░→2h14m` | Five-hour rate-limit usage, a pacing marker, and time until reset. |
-| `7d:41%▓░│░→2d23h` | Seven-day (weekly) rate-limit usage — often the binding limit on Max plans — pacing marker and reset. |
+| `$0.42` | Estimated session cost in USD, hidden when rate limits are present. |
+| `ctx:38%` | Context used. Green below 15%, amber from 15% and red from 50%. |
+| `5h:61%████│░░░→2h14m` | Five-hour quota used, elapsed time marker and countdown to reset. |
+| `7d:41%███░│░░░→2d23h` | Weekly quota used, elapsed time marker and countdown to reset. |
 
-## Requirements
+## Claude Code requirements
 
 - `bash`
 - `node` on your `PATH`
 
-## Install
+## Install for Claude Code
 
 1. Copy `statusline-command.sh` to `~/.claude/statusline-command.sh`.
 2. Point Claude Code at it in `~/.claude/settings.json`:
@@ -62,6 +62,38 @@ Claude Code runs the command through `bash` (Git Bash / WSL). `~` isn't always e
   }
 }
 ```
+
+## Astra for Codex CLI
+
+[`astra-statusline.cjs`](astra-statusline.cjs) runs as a local stdio MCP provider. It follows the displayed thread, including when you switch models. It needs Node.js 18+ and a Codex CLI with custom status line providers (tested on 0.179.0). Git enables the repository fields.
+
+```text
+main|Astra|E:high|+12/-3|ctx:38%|5h:61%████│░░░→2h14m|7d:41%███░│░░░→2d23h
+```
+
+- Codex supplies the model, reasoning effort, context and usage limits. Unavailable fields stay hidden. Each bar shows usage against elapsed time (`│`). Red warns when usage is high or on course to run out early.
+- `+12/-3` counts tracked changes against `HEAD`, including staged and unstaged edits from any session. Untracked files are excluded. Linked worktrees show `wt:<folder>`. Git refreshes every five seconds.
+- The provider reads Codex snapshots and runs local Git commands. It needs no API key, session log access or npm packages.
+
+### Install for Codex
+
+1. Copy `astra-statusline.cjs` to your Codex home (normally `~/.codex/`).
+2. Add the following settings to `~/.codex/config.toml`. If you already have a `[tui]` section, put the `status_line_provider` line inside it. Replace the example path with the **absolute** path to your copy. On Windows, use forward slashes such as `C:/Users/YOU/.codex/astra-statusline.cjs`.
+
+   ```toml
+   [tui]
+   status_line_provider = { server = "astra-statusline", tool = "statusline" }
+
+   [mcp_servers.astra-statusline]
+   command = "node"
+   args = ["/home/YOU/.codex/astra-statusline.cjs"]
+   ```
+
+3. Restart Codex CLI. Run `codex mcp get astra-statusline` to check registration. You can also select **Astra statusline** from `/statusline` → **Choose a status line provider**.
+
+To revert, select **Default status line** in the same menu and run `codex mcp remove astra-statusline`.
+
+Run `node --test test/astra.test.cjs` from this repository to check rendering, Git integration and MCP discovery offline.
 
 ## Licence
 
