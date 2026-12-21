@@ -1,10 +1,12 @@
-# Roadmap
+# statusline roadmap
+
+This roadmap covers both Claude Code and Codex CLI. Payload field names and native UI features are specific to each integration.
 
 The guiding principle: a status line earns its width by turning data into
 **decisions**, not by showing more fields. The pacing marker answers "am I going
 too fast?" instead of printing a number — every item here is held to that bar.
 
-A second rule, learned the hard way: **never replicate what Claude Code already
+A second rule, learned the hard way: **never replicate what the host CLI already
 shows natively.** The session name lives in the banner above the chat; the PR
 lives in the built-in footer badge (the `pr.*` payload literally "mirrors" it).
 A segment only earns its place by giving persistence the native UI doesn't. See

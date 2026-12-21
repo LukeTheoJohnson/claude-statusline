@@ -1,6 +1,9 @@
-# claude-statusline
+# statusline
 
-A compact status line for Claude Code, with an [Astra version for Codex CLI](#astra-for-codex-cli). The two versions install independently.
+A compact status line for Claude Code and Codex CLI. Both integrations share the statusline name and design, and install independently.
+
+- [Claude Code installation](#install-for-claude-code)
+- [Codex CLI installation](#install-for-codex)
 
 ![screenshot](assets/statusline.png)
 
