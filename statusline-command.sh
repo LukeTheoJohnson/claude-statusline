@@ -9,7 +9,10 @@ process.stdin.on("data",c=>d+=c);
 process.stdin.on("end",()=>{
   let p={}; try{p=JSON.parse(d)}catch{}
   const R="\x1b[0m";
-  const c=(s,col)=>"\x1b["+col+"m"+s+R;
+  // muted truecolour palette (Codex-CLI-like): semantic ANSI codes map to soft tones
+  const PAL={"0;31":"38;2;224;96;96","0;32":"38;2;138;178;140","0;33":"38;2;205;178;120",
+             "0;35":"38;2;170;150;200","0;36":"38;2;130;170;185","0;90":"38;2;110;110;118"};
+  const c=(s,col)=>"\x1b["+(PAL[col]||col)+"m"+s+R;
   const SEP=c("|","0;90");
   const parts=[];
 
@@ -63,7 +66,7 @@ process.stdin.on("end",()=>{
     const mark=pace!=null?Math.min(w-1,Math.floor(pace/100*w)):-1;
     let s="";
     for(let i=0;i<w;i++){
-      if(i===mark) s+="\x1b[1;37m│\x1b[0m";   // white pacing marker
+      if(i===mark) s+="\x1b[38;2;200;200;205m│\x1b[0m";   // soft-white pacing marker
       else s+=i<fill?"█":"░";
     }
     return s;
