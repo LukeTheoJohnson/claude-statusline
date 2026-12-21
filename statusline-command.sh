@@ -47,6 +47,26 @@ process.stdin.on("end",()=>{
   const eff=p?.effort?.level;
   if(eff) parts.push(c("E:"+eff,"0;36"));
 
+  // Count user prompts, excluding tool results and synthetic transcript entries.
+  if(p.transcript_path){
+    try{
+      const records=require("fs").readFileSync(p.transcript_path,"utf8").split("\n");
+      const seen=new Set();
+      let turns=0;
+      for(const line of records){
+        try{
+          const entry=JSON.parse(line), content=entry.message?.content;
+          if(entry.type!=="user" || entry.isMeta || entry.isCompactSummary) continue;
+          if(typeof content!=="string" && !(Array.isArray(content) && content.some(b=>b.type==="text"))) continue;
+          if(entry.uuid && seen.has(entry.uuid)) continue;
+          if(entry.uuid) seen.add(entry.uuid);
+          turns++;
+        }catch{}
+      }
+      parts.push(c("turns:"+turns,"0;90"));
+    }catch{}
+  }
+
   // lines changed from cost
   const add=p?.cost?.total_lines_added||0, del=p?.cost?.total_lines_removed||0;
   if(add||del) parts.push(c("+"+add,"0;32")+"/"+c("-"+del,"0;31"));
@@ -89,11 +109,19 @@ process.stdin.on("end",()=>{
     return pct<25?"0;33":"0;31";                // projected to blow it → red (amber if abs still low)
   };
 
-  // context: percentage is already relative to the real window size, so it
-  // reads correctly on 200k and 1M models.
+  // Use the active model window; preserve the custom context colour thresholds.
   const cxw=p?.context_window||{};
-  const ctx=Math.floor(cxw.used_percentage||0);
-  parts.push(c("ctx:"+ctx+"%",ccol(ctx)));
+  const usage=cxw.current_usage;
+  const counts=usage ? [usage.input_tokens,usage.cache_creation_input_tokens,usage.cache_read_input_tokens] : [];
+  const tokens=counts.some(Number.isFinite) ? counts.reduce((sum,n)=>sum+(Number.isFinite(n)?n:0),0) : null;
+  const size=cxw.context_window_size;
+  const pct=tokens!=null && tokens>=0 && Number.isFinite(size) && size>0 ? tokens*100/size
+    : Number.isFinite(cxw.used_percentage) ? cxw.used_percentage : null;
+  if(Number.isFinite(pct)){
+    const fmt=n=>n>=1000000?+(n/1000000).toFixed(1)+"M":n>=1000?+(n/1000).toFixed(1)+"k":String(n);
+    const detail=tokens!=null && tokens>=0 && Number.isFinite(size) && size>0 ? " "+fmt(tokens)+"/"+fmt(size) : "";
+    parts.push(c("ctx:"+Math.floor(pct)+"%"+detail,ccol(pct)));
+  }
 
 
   // reset-time + pacing helpers

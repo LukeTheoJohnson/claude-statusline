@@ -5,7 +5,11 @@ A compact status line for Claude Code and Codex CLI. Both integrations share the
 - [Claude Code installation](#install-for-claude-code)
 - [Codex CLI installation](#install-for-codex)
 
-![screenshot](assets/statusline.png)
+Example output rendered from each integration with sample session data:
+
+![Claude Code statusline showing turn count and context tokens](assets/statusline.png)
+
+![Codex CLI statusline showing turn count and context tokens](assets/statusline-codex.png)
 
 ## Design notes
 
@@ -22,9 +26,10 @@ A compact status line for Claude Code and Codex CLI. Both integrations share the
 | `main` / `feature-x` | Current git branch. **Red on `main`/`master`** as a commit guard. |
 | `Opus 4.8` | Active model (`display_name`, straight from the payload). |
 | `E:high` | Reasoning effort level. |
+| `turns:12` | User prompts in the local conversation transcript; tool results excluded. Hidden when the transcript is unavailable. |
 | `+120/-34` | Lines added / removed this session (keep grounded with code changes). |
 | `$0.42` | Estimated session cost in USD, hidden when rate limits are present. |
-| `ctx:38%` | Context used. Green below 15%, amber from 15% and red from 50%. |
+| `ctx:38% 76k/200k` | Context used, calculated from tokens against the active model?s CLI-reported window when available, with used/total tokens when supplied by the CLI (including cached input for Claude Code). Green below 15%, amber from 15% and red from 50%. |
 | `5h:61%████│░░░→2h14m` | Five-hour quota used, elapsed time marker and countdown to reset. |
 | `7d:41%███░│░░░→2d23h` | Weekly quota used, elapsed time marker and countdown to reset. |
 
@@ -76,7 +81,7 @@ main|Astra|E:high|+12/-3|ctx:38%|5h:61%████│░░░→2h14m|7d:41%�
 
 - Codex supplies the model, reasoning effort, context and usage limits. Unavailable fields stay hidden. Each bar shows usage against elapsed time (`│`). Red warns when usage is high or on course to run out early.
 - `+12/-3` counts tracked changes against `HEAD`, including staged and unstaged edits from any session. Untracked files are excluded. Linked worktrees show `wt:<folder>`. Git refreshes every five seconds.
-- The provider reads Codex snapshots and runs local Git commands. It needs no API key, session log access or npm packages.
+- The provider reads Codex snapshots and runs local Git commands. Turn counts read the active thread?s local session log under `CODEX_HOME` (normally `~/.codex`), refreshed every five seconds. Remote or unavailable logs leave the count hidden. It needs no API key or npm packages.
 
 ### Install for Codex
 

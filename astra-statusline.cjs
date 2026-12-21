@@ -1,6 +1,8 @@
 // Codex CLI statusline provider. Each resources/read describes the displayed thread.
 const { execFileSync } = require('node:child_process');
-const { basename } = require('node:path');
+const { basename, join } = require('node:path');
+const { readdirSync, readFileSync } = require('node:fs');
+const { homedir } = require('node:os');
 const { createInterface } = require('node:readline');
 
 const uri = 'ui://astra-statusline/footer';
@@ -98,6 +100,42 @@ function quota(window, fallback, now) {
   return { type: 'text', children };
 }
 
+// Cache per thread: repeated footer reads must not count as turns.
+const turnCache = new Map();
+function turnCount(id) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(id)) return null;
+  const cached = turnCache.get(id);
+  if (cached && Date.now() < cached.until) return cached.count;
+  let path = cached?.path, count = null;
+  try {
+    if (!path) {
+      const find = (dir, depth) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const candidate = join(dir, entry.name);
+          if (entry.isFile() && entry.name.endsWith('-' + id + '.jsonl')) return candidate;
+          if (entry.isDirectory() && depth > 0) {
+            const found = find(candidate, depth - 1);
+            if (found) return found;
+          }
+        }
+      };
+      path = find(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions'), 3);
+    }
+    if (path) {
+      count = 0;
+      for (const line of readFileSync(path, 'utf8').split('\n')) {
+        try {
+          const event = JSON.parse(line);
+          if (event.type === 'event_msg' && event.payload?.type === 'user_message') count++;
+        } catch {} // A final record may still be being written.
+      }
+    }
+  } catch {} // Remote or unavailable transcripts leave the segment hidden.
+  if (turnCache.size >= 32) turnCache.delete(turnCache.keys().next().value);
+  turnCache.set(id, { path, count, until: Date.now() + 5000 });
+  return count;
+}
+
 function render(state, now = Date.now() / 1000) {
   const { model, workspace, usage } = state.thread ?? {};
   const { branch, worktree, diff } = gitSegments(workspace?.cwd);
@@ -105,18 +143,23 @@ function render(state, now = Date.now() / 1000) {
   const name = model?.display_name || model?.id;
   if (name) parts.push(text(compact(name), '#aa96c8'));
   if (model?.reasoning_level) parts.push(text('E:' + compact(model.reasoning_level), '#82aab9'));
+  const turns = turnCount(state.thread?.id);
+  if (turns != null) parts.push(text('turns:' + turns, grey));
   if (diff) parts.push(diff);
 
   const limits = state.account?.rate_limits?.find(limit => limit.limit_id === 'codex');
   const cost = usage?.cost?.total_cost_usd;
   if (!limits && cost > 0) parts.push(text('$' + cost.toFixed(2), green));
   const context = usage?.context;
-  let used = context?.used_percentage;
-  if (used == null && context?.context_window_size > 0 && context.used_tokens != null) {
-    used = context.used_tokens * 100 / context.context_window_size;
-  }
+  const tokens = context?.used_tokens, size = context?.context_window_size;
+  // Prefer the active model window over a rounded or differently based percentage.
+  const used = Number.isFinite(tokens) && tokens >= 0 && Number.isFinite(size) && size > 0
+    ? tokens * 100 / size : context?.used_percentage;
   if (Number.isFinite(used)) {
-    parts.push(text('ctx:' + Math.floor(used) + '%', used < 15 ? green : used < 50 ? amber : red));
+    const fmt = n => n >= 1000000 ? +(n / 1000000).toFixed(1) + 'M' : n >= 1000 ? +(n / 1000).toFixed(1) + 'k' : String(n);
+    const detail = Number.isFinite(tokens) && tokens >= 0 && Number.isFinite(size) && size > 0
+      ? ' ' + fmt(tokens) + '/' + fmt(size) : '';
+    parts.push(text('ctx:' + Math.floor(used) + '%' + detail, used < 15 ? green : used < 50 ? amber : red));
   }
   for (const [window, fallback] of [[limits?.primary_limit, 'P'], [limits?.secondary_limit, 'S']]) {
     if (Number.isFinite(window?.used_percent)) parts.push(quota(window, fallback, now));
